@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Family Tracker</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body { height: 100%; margin: 0; font-family: sans-serif; }
+    #map { height: 100%; }
+    .info-box {
+      position: absolute; top: 10px; left: 50px; z-index: 1000;
+      background: white; padding: 8px 12px; border-radius: 6px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3); font-size: 14px;
+      max-width: 70%;
+    }
+    .member-form {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 1000; background: white; padding: 10px 14px; border-radius: 6px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3); font-size: 14px;
+      display: flex; gap: 6px; align-items: center;
+    }
+    .member-form input {
+      font-size: 14px; padding: 4px 6px; border: 1px solid #ccc; border-radius: 4px;
+    }
+    .member-form input[name="name"] { width: 100px; }
+    .member-form input[name="phone"] { width: 140px; }
+    .member-form button {
+      font-size: 14px; padding: 5px 10px; border-radius: 4px; border: none;
+      background: #4363d8; color: white; cursor: pointer;
+    }
+    #member-status { font-size: 12px; margin-left: 4px; }
+    .members-panel {
+      position: absolute; top: 10px; right: 10px; z-index: 1000;
+      background: white; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+      width: 260px; max-height: 70%; overflow-y: auto; font-size: 13px;
+    }
+    .members-panel h3 {
+      margin: 0; padding: 10px 12px; font-size: 14px; border-bottom: 1px solid #eee;
+    }
+    .member-row {
+      padding: 8px 12px; border-bottom: 1px solid #f2f2f2;
+      display: flex; flex-direction: column; gap: 2px; cursor: pointer;
+    }
+    .member-row:hover { background: #f7f7f7; }
+    .member-row .name-line { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .dot.on { background: #3cb44b; }
+    .dot.off { background: #bbb; }
+    .member-row .sub-line { font-size: 12px; color: #555; }
+    .member-row a { color: #4363d8; text-decoration: none; }
+    .share-link {
+      font-size: 11px; color: #888; word-break: break-all;
+    }
+    .empty-note { padding: 10px 12px; color: #888; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="info-box" id="status">Loading locations...</div>
+
+  <div class="members-panel">
+    <h3>Family members</h3>
+    <div id="members-list"><div class="empty-note">No members saved yet</div></div>
+  </div>
+
+  <form class="member-form" id="member-form">
+    <input type="text" name="name" placeholder="Name (e.g. Dad)" required>
+    <input type="tel" name="phone" placeholder="Phone number" required>
+    <button type="submit">Save number</button>
+    <span id="member-status"></span>
+  </form>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([20, 0], 2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    }).addTo(map);
+
+    const markers = {};
+    const trails = {};
+    let firstLoad = true;
+
+    const TRAIL_COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#469990', '#f032e6'];
+    const colorFor = (() => {
+      const assigned = {};
+      let next = 0;
+      return (name) => {
+        if (!(name in assigned)) {
+          assigned[name] = TRAIL_COLORS[next % TRAIL_COLORS.length];
+          next += 1;
+        }
+        return assigned[name];
+      };
+    })();
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    async function refresh() {
+      try {
+        const [locRes, membersRes] = await Promise.all([
+          fetch('/api/locations'),
+          fetch('/api/members'),
+        ]);
+        const data = await locRes.json();
+        const members = await membersRes.json();
+        const names = Object.keys(data);
+        document.getElementById('status').textContent =
+          names.length ? `Tracking: ${names.join(', ')}` : 'No family members sharing yet';
+
+        const bounds = [];
+        for (const name of names) {
+          const history = data[name].history || [];
+          if (!history.length) continue;
+          const latest = history[history.length - 1];
+          const latLngs = history.map((p) => [p.lat, p.lon]);
+          const phone = members[name];
+          const safeName = escapeHtml(name);
+          const phoneLine = phone
+            ? `<br><a href="tel:${escapeHtml(phone)}">${escapeHtml(phone)}</a>`
+            : '';
+          const popupText = `${safeName}<br>Updated: ${new Date(latest.timestamp).toLocaleTimeString()}${phoneLine}`;
+
+          if (trails[name]) {
+            trails[name].setLatLngs(latLngs);
+          } else {
+            trails[name] = L.polyline(latLngs, { color: colorFor(name), weight: 3, opacity: 0.6 }).addTo(map);
+          }
+
+          if (markers[name]) {
+            markers[name].setLatLng(latLngs[latLngs.length - 1]).setPopupContent(popupText);
+          } else {
+            markers[name] = L.marker(latLngs[latLngs.length - 1]).addTo(map).bindPopup(popupText);
+          }
+          bounds.push(...latLngs);
+        }
+        if (bounds.length && firstLoad) {
+          map.fitBounds(bounds, { padding: [50, 50] });
+          firstLoad = false;
+        }
+
+        renderMembersList(members, data);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderMembersList(members, locations) {
+      const listEl = document.getElementById('members-list');
+      const memberNames = Object.keys(members);
+      if (!memberNames.length) {
+        listEl.innerHTML = '<div class="empty-note">No members saved yet</div>';
+        return;
+      }
+
+      const origin = window.location.origin;
+      listEl.innerHTML = memberNames
+        .map((name, index) => {
+          const phone = members[name];
+          const history = (locations[name] && locations[name].history) || [];
+          const isSharing = history.length > 0;
+          const safeName = escapeHtml(name);
+          const safePhone = escapeHtml(phone);
+          const shareUrl = `${origin}/share/${encodeURIComponent(name)}`;
+          const lastSeen = isSharing
+            ? `Last seen ${new Date(history[history.length - 1].timestamp).toLocaleTimeString()}`
+            : 'Not sharing yet — send them the link below';
+
+          return `
+            <div class="member-row" data-index="${index}">
+              <div class="name-line">
+                <span class="dot ${isSharing ? 'on' : 'off'}"></span>
+                ${safeName}
+              </div>
+              <div class="sub-line"><a href="tel:${safePhone}">${safePhone}</a></div>
+              <div class="sub-line">${lastSeen}</div>
+              <div class="share-link">${escapeHtml(shareUrl)}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      listEl.querySelectorAll('.member-row').forEach((row) => {
+        row.addEventListener('click', () => {
+          const name = memberNames[Number(row.getAttribute('data-index'))];
+          if (markers[name]) {
+            map.setView(markers[name].getLatLng(), 15);
+            markers[name].openPopup();
+          }
+        });
+      });
+    }
+
+    document.getElementById('member-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const name = form.name.value.trim();
+      const phone = form.phone.value.trim();
+      const statusEl = document.getElementById('member-status');
+      if (!name || !phone) return;
+
+      try {
+        const res = await fetch('/api/members', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, phone }),
+        });
+        if (!res.ok) throw new Error('save failed');
+        statusEl.textContent = 'Saved';
+        statusEl.style.color = 'green';
+        form.reset();
+        refresh();
+      } catch (err) {
+        statusEl.textContent = 'Error';
+        statusEl.style.color = 'red';
+      }
+      setTimeout(() => { statusEl.textContent = ''; }, 3000);
+    });
+
+    refresh();
+    setInterval(refresh, 8000);
+  </script>
+</body>
+</html>

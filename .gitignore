@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+*.egg-info/
+
+# Flask instance data (databases)
+instance/
+
+# Personal / generated runtime data
+family-tracker/locations.json
+family-tracker/members.json
+todo-app/tasks.json
+
+# Local-only config
+**/.claude/settings.local.json

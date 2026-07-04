@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Edit Transaction</h3>
+<form method="post" class="card card-body" style="max-width: 500px;">
+  <div class="mb-3">
+    <label class="form-label">Date</label>
+    <input type="date" name="date" class="form-control" value="{{ txn.date.strftime('%Y-%m-%d') }}" required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Type</label>
+    <select name="type" class="form-select" required>
+      <option value="credit" {% if txn.type == 'credit' %}selected{% endif %}>Credit (money in)</option>
+      <option value="debit" {% if txn.type == 'debit' %}selected{% endif %}>Debit (money out)</option>
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Amount</label>
+    <input type="number" step="0.01" min="0" name="amount" class="form-control" value="{{ txn.amount }}" required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Category</label>
+    <select name="category" class="form-select" required>
+      {% for c in categories %}
+      <option value="{{ c }}" {% if c == txn.category %}selected{% endif %}>{{ c }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Notes</label>
+    <input type="text" name="notes" class="form-control" value="{{ txn.notes }}">
+  </div>
+  <button type="submit" class="btn btn-primary">Save Changes</button>
+  <a href="{{ url_for('index') }}" class="btn btn-link">Cancel</a>
+</form>
+{% endblock %}

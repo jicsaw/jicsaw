@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="row mb-4">
+  <div class="col-md-4">
+    <div class="card text-white bg-success">
+      <div class="card-body">
+        <h6 class="card-title">Total Credit (filtered)</h6>
+        <p class="card-text fs-4">{{ "%.2f"|format(total_credit) }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card text-white bg-danger">
+      <div class="card-body">
+        <h6 class="card-title">Total Debit (filtered)</h6>
+        <p class="card-text fs-4">{{ "%.2f"|format(total_debit) }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card text-white bg-primary">
+      <div class="card-body">
+        <h6 class="card-title">Current Balance (overall)</h6>
+        <p class="card-text fs-4">{{ "%.2f"|format(current_balance) }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<form method="get" class="row g-2 align-items-end mb-4 card card-body">
+  <div class="col-auto">
+    <label class="form-label mb-0">From</label>
+    <input type="date" name="date_from" class="form-control" value="{{ filters.date_from }}">
+  </div>
+  <div class="col-auto">
+    <label class="form-label mb-0">To</label>
+    <input type="date" name="date_to" class="form-control" value="{{ filters.date_to }}">
+  </div>
+  <div class="col-auto">
+    <label class="form-label mb-0">Category</label>
+    <select name="category" class="form-select">
+      <option value="">All</option>
+      {% for c in categories %}
+      <option value="{{ c }}" {% if c == filters.category %}selected{% endif %}>{{ c }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <label class="form-label mb-0">Type</label>
+    <select name="type" class="form-select">
+      <option value="">All</option>
+      <option value="credit" {% if filters.type == 'credit' %}selected{% endif %}>Credit</option>
+      <option value="debit" {% if filters.type == 'debit' %}selected{% endif %}>Debit</option>
+    </select>
+  </div>
+  <div class="col-auto">
+    <button type="submit" class="btn btn-secondary">Filter</button>
+    <a href="{{ url_for('index') }}" class="btn btn-link">Reset</a>
+    <a href="{{ url_for('export', **filters) }}" class="btn btn-outline-primary">Export CSV</a>
+  </div>
+</form>
+
+<div class="row mb-4">
+  <div class="col-md-6">
+    <div class="card card-body">
+      <h6>Spending by Category</h6>
+      <canvas id="categoryChart"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card card-body">
+      <h6>Monthly Credit vs Debit</h6>
+      <canvas id="monthlyChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <table class="table table-striped mb-0">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Type</th>
+        <th>Category</th>
+        <th>Notes</th>
+        <th class="text-end">Amount</th>
+        <th class="text-end">Balance</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t, balance in rows %}
+      <tr>
+        <td>{{ t.date.strftime('%Y-%m-%d') }}</td>
+        <td>
+          {% if t.type == 'credit' %}
+          <span class="badge bg-success">Credit</span>
+          {% else %}
+          <span class="badge bg-danger">Debit</span>
+          {% endif %}
+        </td>
+        <td>{{ t.category }}</td>
+        <td>{{ t.notes }}</td>
+        <td class="text-end">{{ "%.2f"|format(t.amount) }}</td>
+        <td class="text-end">{{ "%.2f"|format(balance) }}</td>
+        <td class="text-end">
+          <a href="{{ url_for('edit', txn_id=t.id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+          <form method="post" action="{{ url_for('delete', txn_id=t.id) }}" class="d-inline"
+                onsubmit="return confirm('Delete this transaction?');">
+            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="text-center text-muted py-4">No transactions found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  new Chart(document.getElementById('categoryChart'), {
+    type: 'pie',
+    data: {
+      labels: {{ category_labels | tojson }},
+      datasets: [{
+        data: {{ category_values | tojson }},
+        backgroundColor: ['#dc3545','#fd7e14','#ffc107','#198754','#20c997','#0dcaf0','#0d6efd','#6610f2','#d63384','#6c757d']
+      }]
+    }
+  });
+
+  new Chart(document.getElementById('monthlyChart'), {
+    type: 'bar',
+    data: {
+      labels: {{ month_labels | tojson }},
+      datasets: [
+        { label: 'Credit', data: {{ month_credit | tojson }}, backgroundColor: '#198754' },
+        { label: 'Debit', data: {{ month_debit | tojson }}, backgroundColor: '#dc3545' }
+      ]
+    },
+    options: { scales: { y: { beginAtZero: true } } }
+  });
+</script>
+{% endblock %}

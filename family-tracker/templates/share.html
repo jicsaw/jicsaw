@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sharing location - {{ name }}</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; padding: 40px 20px; }
+    #status { font-size: 18px; margin-top: 20px; }
+    .ok { color: green; }
+    .err { color: red; }
+  </style>
+</head>
+<body>
+  <h2>Hi {{ name }}</h2>
+  <p>Keep this page open in your browser to share your location with your family.</p>
+  <div id="status">Starting...</div>
+
+  <script>
+    const name = {{ name|tojson }};
+
+    function sendLocation(position) {
+      const { latitude, longitude, accuracy } = position.coords;
+      fetch('/api/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, lat: latitude, lon: longitude, accuracy })
+      }).then(() => {
+        document.getElementById('status').innerHTML =
+          `<span class="ok">Location shared at ${new Date().toLocaleTimeString()}</span>`;
+      }).catch(() => {
+        document.getElementById('status').innerHTML = '<span class="err">Failed to send location</span>';
+      });
+    }
+
+    function onError(err) {
+      document.getElementById('status').innerHTML =
+        `<span class="err">Location error: ${err.message}</span>`;
+    }
+
+    function update() {
+      if (!navigator.geolocation) {
+        document.getElementById('status').innerHTML = '<span class="err">Geolocation not supported</span>';
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(sendLocation, onError, {
+        enableHighAccuracy: true,
+        timeout: 10000
+      });
+    }
+
+    update();
+    setInterval(update, 10000);
+  </script>
+</body>
+</html>
