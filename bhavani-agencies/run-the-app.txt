@@ -1,0 +1,6 @@
+from the app.py directory
+
+.\venv\Scripts\python.exe app.py
+
+from the direct command
+cd d:\projects\bhavani-agencies; .\venv\Scripts\python.exe app.py
