@@ -13,10 +13,13 @@ from models import CATEGORIES, Transaction, db
 load_dotenv()
 
 app = Flask(__name__)
-app.config["SQLALCHEMY_DATABASE_URI"] = (
-    f"oracle+oracledb://{os.environ['ORACLE_USER']}:{quote_plus(os.environ['ORACLE_PASSWORD'])}"
-    f"@{os.environ['ORACLE_HOST']}:{os.environ['ORACLE_PORT']}/?service_name={os.environ['ORACLE_SERVICE']}"
-)
+if os.environ.get("ORACLE_USER"):
+    app.config["SQLALCHEMY_DATABASE_URI"] = (
+        f"oracle+oracledb://{os.environ['ORACLE_USER']}:{quote_plus(os.environ['ORACLE_PASSWORD'])}"
+        f"@{os.environ['ORACLE_HOST']}:{os.environ['ORACLE_PORT']}/?service_name={os.environ['ORACLE_SERVICE']}"
+    )
+else:
+    app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///expenses.db"
 db.init_app(app)
 
 with app.app_context():
