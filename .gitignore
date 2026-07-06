@@ -14,3 +14,4 @@ todo-app/tasks.json
 
 # Local-only config
 **/.claude/settings.local.json
+.env

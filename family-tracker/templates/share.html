@@ -13,11 +13,18 @@
 </head>
 <body>
   <h2>Hi {{ name }}</h2>
-  <p>Keep this page open in your browser to share your location with your family.</p>
+  <p><strong>Bookmark this page</strong> — you only need to open this link once.</p>
+  <p>Keep this tab open and your screen unlocked to keep sharing your location live.
+     If your phone locks or you switch apps, updates pause until you come back to this tab
+     (no need to ask for the link again — just reopen it).</p>
   <div id="status">Starting...</div>
+  <div id="stale" class="err" style="display:none; margin-top:10px;">
+    No update sent in a while — reopen this tab to resume sharing.
+  </div>
 
   <script>
     const name = {{ name|tojson }};
+    let lastSent = Date.now();
 
     function sendLocation(position) {
       const { latitude, longitude, accuracy } = position.coords;
@@ -26,6 +33,8 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, lat: latitude, lon: longitude, accuracy })
       }).then(() => {
+        lastSent = Date.now();
+        document.getElementById('stale').style.display = 'none';
         document.getElementById('status').innerHTML =
           `<span class="ok">Location shared at ${new Date().toLocaleTimeString()}</span>`;
       }).catch(() => {
@@ -48,6 +57,17 @@
         timeout: 10000
       });
     }
+
+    // Send immediately when the tab becomes visible again, instead of waiting for the next interval tick.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') update();
+    });
+
+    setInterval(() => {
+      if (Date.now() - lastSent > 30000) {
+        document.getElementById('stale').style.display = 'block';
+      }
+    }, 5000);
 
     update();
     setInterval(update, 10000);

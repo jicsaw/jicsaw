@@ -1,14 +1,22 @@
 import csv
 import io
+import os
 from collections import OrderedDict
 from datetime import datetime
+from urllib.parse import quote_plus
 
+from dotenv import load_dotenv
 from flask import Flask, Response, redirect, render_template, request, url_for
 
 from models import CATEGORIES, Transaction, db
 
+load_dotenv()
+
 app = Flask(__name__)
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///expenses.db"
+app.config["SQLALCHEMY_DATABASE_URI"] = (
+    f"oracle+oracledb://{os.environ['ORACLE_USER']}:{quote_plus(os.environ['ORACLE_PASSWORD'])}"
+    f"@{os.environ['ORACLE_HOST']}:{os.environ['ORACLE_PORT']}/?service_name={os.environ['ORACLE_SERVICE']}"
+)
 db.init_app(app)
 
 with app.app_context():

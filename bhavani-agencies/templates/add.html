@@ -1,35 +1,37 @@
 {% extends "base.html" %}
 {% block content %}
-<h3>Add Transaction</h3>
-<form method="post" class="card card-body" style="max-width: 500px;">
-  <div class="mb-3">
-    <label class="form-label">Date</label>
-    <input type="date" name="date" class="form-control" value="{{ today }}" required>
+<h3 class="page-title">Add Transaction</h3>
+<form method="post" class="card form-card">
+  <div class="field">
+    <label>Date</label>
+    <input type="date" name="date" value="{{ today }}" required>
   </div>
-  <div class="mb-3">
-    <label class="form-label">Type</label>
-    <select name="type" class="form-select" required>
+  <div class="field">
+    <label>Type</label>
+    <select name="type" required>
       <option value="credit">Credit (money in)</option>
       <option value="debit">Debit (money out)</option>
     </select>
   </div>
-  <div class="mb-3">
-    <label class="form-label">Amount</label>
-    <input type="number" step="0.01" min="0" name="amount" class="form-control" required>
+  <div class="field">
+    <label>Amount</label>
+    <input type="number" step="0.01" min="0" name="amount" required>
   </div>
-  <div class="mb-3">
-    <label class="form-label">Category</label>
-    <select name="category" class="form-select" required>
+  <div class="field">
+    <label>Category</label>
+    <select name="category" required>
       {% for c in categories %}
       <option value="{{ c }}">{{ c }}</option>
       {% endfor %}
     </select>
   </div>
-  <div class="mb-3">
-    <label class="form-label">Notes</label>
-    <input type="text" name="notes" class="form-control" placeholder="Optional">
+  <div class="field">
+    <label>Notes</label>
+    <input type="text" name="notes" placeholder="Optional">
   </div>
-  <button type="submit" class="btn btn-primary">Save</button>
-  <a href="{{ url_for('index') }}" class="btn btn-link">Cancel</a>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a href="{{ url_for('index') }}" class="btn btn-link">Cancel</a>
+  </div>
 </form>
 {% endblock %}

@@ -1,83 +1,67 @@
 {% extends "base.html" %}
 {% block content %}
 
-<div class="row mb-4">
-  <div class="col-md-4">
-    <div class="card text-white bg-success">
-      <div class="card-body">
-        <h6 class="card-title">Total Credit (filtered)</h6>
-        <p class="card-text fs-4">{{ "%.2f"|format(total_credit) }}</p>
-      </div>
-    </div>
+<div class="summary-grid">
+  <div class="tile tile-credit">
+    <div class="tile-label">Credit (filtered)</div>
+    <div class="tile-value">{{ "%.2f"|format(total_credit) }}</div>
   </div>
-  <div class="col-md-4">
-    <div class="card text-white bg-danger">
-      <div class="card-body">
-        <h6 class="card-title">Total Debit (filtered)</h6>
-        <p class="card-text fs-4">{{ "%.2f"|format(total_debit) }}</p>
-      </div>
-    </div>
+  <div class="tile tile-debit">
+    <div class="tile-label">Debit (filtered)</div>
+    <div class="tile-value">{{ "%.2f"|format(total_debit) }}</div>
   </div>
-  <div class="col-md-4">
-    <div class="card text-white bg-primary">
-      <div class="card-body">
-        <h6 class="card-title">Current Balance (overall)</h6>
-        <p class="card-text fs-4">{{ "%.2f"|format(current_balance) }}</p>
-      </div>
-    </div>
+  <div class="tile tile-balance">
+    <div class="tile-label">Current Balance (overall)</div>
+    <div class="tile-value">{{ "%.2f"|format(current_balance) }}</div>
   </div>
 </div>
 
-<form method="get" class="row g-2 align-items-end mb-4 card card-body">
-  <div class="col-auto">
-    <label class="form-label mb-0">From</label>
-    <input type="date" name="date_from" class="form-control" value="{{ filters.date_from }}">
+<form method="get" class="toolbar">
+  <div class="field">
+    <label>From</label>
+    <input type="date" name="date_from" value="{{ filters.date_from }}">
   </div>
-  <div class="col-auto">
-    <label class="form-label mb-0">To</label>
-    <input type="date" name="date_to" class="form-control" value="{{ filters.date_to }}">
+  <div class="field">
+    <label>To</label>
+    <input type="date" name="date_to" value="{{ filters.date_to }}">
   </div>
-  <div class="col-auto">
-    <label class="form-label mb-0">Category</label>
-    <select name="category" class="form-select">
+  <div class="field">
+    <label>Category</label>
+    <select name="category">
       <option value="">All</option>
       {% for c in categories %}
       <option value="{{ c }}" {% if c == filters.category %}selected{% endif %}>{{ c }}</option>
       {% endfor %}
     </select>
   </div>
-  <div class="col-auto">
-    <label class="form-label mb-0">Type</label>
-    <select name="type" class="form-select">
+  <div class="field">
+    <label>Type</label>
+    <select name="type">
       <option value="">All</option>
       <option value="credit" {% if filters.type == 'credit' %}selected{% endif %}>Credit</option>
       <option value="debit" {% if filters.type == 'debit' %}selected{% endif %}>Debit</option>
     </select>
   </div>
-  <div class="col-auto">
-    <button type="submit" class="btn btn-secondary">Filter</button>
+  <div class="toolbar-actions">
+    <button type="submit" class="btn btn-primary">Filter</button>
     <a href="{{ url_for('index') }}" class="btn btn-link">Reset</a>
-    <a href="{{ url_for('export', **filters) }}" class="btn btn-outline-primary">Export CSV</a>
+    <a href="{{ url_for('export', **filters) }}" class="btn btn-quiet">Export CSV</a>
   </div>
 </form>
 
-<div class="row mb-4">
-  <div class="col-md-6">
-    <div class="card card-body">
-      <h6>Spending by Category</h6>
-      <canvas id="categoryChart"></canvas>
-    </div>
+<div class="chart-grid">
+  <div class="card card-pad chart-card">
+    <h6>Spending by Category</h6>
+    <canvas id="categoryChart"></canvas>
   </div>
-  <div class="col-md-6">
-    <div class="card card-body">
-      <h6>Monthly Credit vs Debit</h6>
-      <canvas id="monthlyChart"></canvas>
-    </div>
+  <div class="card card-pad chart-card">
+    <h6>Monthly Credit vs Debit</h6>
+    <canvas id="monthlyChart"></canvas>
   </div>
 </div>
 
-<div class="card">
-  <table class="table table-striped mb-0">
+<div class="card table-card">
+  <table>
     <thead>
       <tr>
         <th>Date</th>
@@ -95,25 +79,27 @@
         <td>{{ t.date.strftime('%Y-%m-%d') }}</td>
         <td>
           {% if t.type == 'credit' %}
-          <span class="badge bg-success">Credit</span>
+          <span class="pill pill-credit">Credit</span>
           {% else %}
-          <span class="badge bg-danger">Debit</span>
+          <span class="pill pill-debit">Debit</span>
           {% endif %}
         </td>
         <td>{{ t.category }}</td>
-        <td>{{ t.notes }}</td>
-        <td class="text-end">{{ "%.2f"|format(t.amount) }}</td>
-        <td class="text-end">{{ "%.2f"|format(balance) }}</td>
-        <td class="text-end">
-          <a href="{{ url_for('edit', txn_id=t.id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
-          <form method="post" action="{{ url_for('delete', txn_id=t.id) }}" class="d-inline"
-                onsubmit="return confirm('Delete this transaction?');">
-            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-          </form>
+        <td>{{ t.notes or '' }}</td>
+        <td class="text-end num">{{ "%.2f"|format(t.amount) }}</td>
+        <td class="text-end num">{{ "%.2f"|format(balance) }}</td>
+        <td>
+          <div class="row-actions">
+            <a href="{{ url_for('edit', txn_id=t.id) }}" class="btn btn-sm btn-edit">Edit</a>
+            <form method="post" action="{{ url_for('delete', txn_id=t.id) }}"
+                  onsubmit="return confirm('Delete this transaction?');">
+              <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+            </form>
+          </div>
         </td>
       </tr>
       {% else %}
-      <tr><td colspan="7" class="text-center text-muted py-4">No transactions found.</td></tr>
+      <tr class="empty-row"><td colspan="7">No transactions found.</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -121,15 +107,24 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
+  var chartStyles = getComputedStyle(document.documentElement);
+  var textMuted = chartStyles.getPropertyValue('--text-muted').trim();
+  var gridColor = chartStyles.getPropertyValue('--border').trim();
+
+  Chart.defaults.font.family = "Karla, sans-serif";
+  Chart.defaults.color = textMuted;
+
   new Chart(document.getElementById('categoryChart'), {
-    type: 'pie',
+    type: 'doughnut',
     data: {
       labels: {{ category_labels | tojson }},
       datasets: [{
         data: {{ category_values | tojson }},
-        backgroundColor: ['#dc3545','#fd7e14','#ffc107','#198754','#20c997','#0dcaf0','#0d6efd','#6610f2','#d63384','#6c757d']
+        backgroundColor: ['#b8712e', '#3f7d5c', '#b14b3f', '#6d8ab8', '#9a7ab8', '#c79a3a', '#5a9c9c', '#b8607a', '#7f9e5a', '#8c8579'],
+        borderWidth: 0
       }]
-    }
+    },
+    options: { plugins: { legend: { position: 'bottom' } } }
   });
 
   new Chart(document.getElementById('monthlyChart'), {
@@ -137,11 +132,17 @@
     data: {
       labels: {{ month_labels | tojson }},
       datasets: [
-        { label: 'Credit', data: {{ month_credit | tojson }}, backgroundColor: '#198754' },
-        { label: 'Debit', data: {{ month_debit | tojson }}, backgroundColor: '#dc3545' }
+        { label: 'Credit', data: {{ month_credit | tojson }}, backgroundColor: '#3f7d5c', borderRadius: 4 },
+        { label: 'Debit', data: {{ month_debit | tojson }}, backgroundColor: '#b14b3f', borderRadius: 4 }
       ]
     },
-    options: { scales: { y: { beginAtZero: true } } }
+    options: {
+      scales: {
+        y: { beginAtZero: true, grid: { color: gridColor } },
+        x: { grid: { display: false } }
+      },
+      plugins: { legend: { position: 'bottom' } }
+    }
   });
 </script>
 {% endblock %}
