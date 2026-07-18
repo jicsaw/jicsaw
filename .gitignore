@@ -15,3 +15,6 @@ todo-app/tasks.json
 # Local-only config
 **/.claude/settings.local.json
 .env
+
+# Moved to separate private repo: jicsaw/bhavani-agencies-erp
+bhavani-erp/
