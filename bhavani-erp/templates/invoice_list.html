@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="toolbar">
+  <form method="get" style="display: contents;">
+    <div class="field" style="flex: 1; min-width: 200px;">
+      <label>Search</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="Search by customer name...">
+    </div>
+    <div class="toolbar-actions">
+      <button type="submit" class="btn btn-primary">Search</button>
+      {% if q %}<a href="{{ url_for('invoice_list_view') }}" class="btn btn-link">Reset</a>{% endif %}
+    </div>
+  </form>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <h3>Invoices</h3>
+  <a href="{{ url_for('invoice_add_view') }}" class="btn btn-primary">+ Add Invoice</a>
+</div>
+
+<div class="card table-card">
+  <table>
+    <thead>
+      <tr>
+        <th>Invoice No.</th>
+        <th>Customer</th>
+        <th>Date</th>
+        <th>Type</th>
+        <th>Payment</th>
+        <th class="text-end">Amount</th>
+        <th class="text-end">Balance</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for inv in invoices %}
+      <tr>
+        <td class="num">{{ inv.invoice_no }}</td>
+        <td>{{ inv.customer_name or '' }}</td>
+        <td>{{ inv.invoice_date.strftime('%Y-%m-%d') if inv.invoice_date else '' }}</td>
+        <td>{{ 'Tax Invoice' if inv.invoice_typ == 'TAX_INVOICE' else 'Bill of Supply' }}</td>
+        <td>
+          {% if inv.payment_status == 'Paid' %}
+          <span class="pill pill-active">Paid</span>
+          {% else %}
+          <span class="pill pill-debit">Un-Paid</span>
+          {% endif %}
+        </td>
+        <td class="text-end num">{{ "%.2f"|format(inv.invoice_amt) if inv.invoice_amt is not none else "0.00" }}</td>
+        <td class="text-end num">{{ "%.2f"|format(inv.amt_balance) if inv.amt_balance is not none else "0.00" }}</td>
+        <td>
+          <div class="row-actions">
+            <a href="{{ url_for('invoice_items_view', inv_id=inv.inv_id) }}" class="btn btn-sm btn-quiet">Items</a>
+            <a href="{{ url_for('invoice_pdf_view', inv_id=inv.inv_id) }}" class="btn btn-sm btn-quiet" target="_blank">PDF</a>
+            <a href="{{ url_for('invoice_edit_view', inv_id=inv.inv_id) }}" class="btn btn-sm btn-edit">Edit</a>
+            <form method="post" action="{{ url_for('invoice_delete_view', inv_id=inv.inv_id) }}"
+                  onsubmit="return confirm('Delete this invoice?');">
+              <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr class="empty-row"><td colspan="8">No invoices found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

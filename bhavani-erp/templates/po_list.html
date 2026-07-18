@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="toolbar">
+  <form method="get" style="display: contents;">
+    <div class="field" style="flex: 1; min-width: 200px;">
+      <label>Search</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="Search by supplier or status...">
+    </div>
+    <div class="toolbar-actions">
+      <button type="submit" class="btn btn-primary">Search</button>
+      {% if q %}<a href="{{ url_for('po_list_view') }}" class="btn btn-link">Reset</a>{% endif %}
+    </div>
+  </form>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <h3>Purchase Orders</h3>
+  <a href="{{ url_for('po_add_view') }}" class="btn btn-primary">+ Add Purchase Order</a>
+</div>
+
+<div class="card table-card">
+  <table>
+    <thead>
+      <tr>
+        <th>PO No.</th>
+        <th>Supplier</th>
+        <th>PO Date</th>
+        <th>Status</th>
+        <th class="text-end">Total</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for po in orders %}
+      <tr>
+        <td class="num">{{ po.po_no }}</td>
+        <td>{{ po.supplier.supplier_name if po.supplier else '' }}</td>
+        <td>{{ po.po_date.strftime('%Y-%m-%d') if po.po_date else '' }}</td>
+        <td>
+          {% set status_class = {
+            'Draft': 'pill-inactive', 'Ordered': 'pill-debit', 'Partially Received': 'pill-debit',
+            'Received': 'pill-active', 'Cancelled': 'pill-inactive'
+          } %}
+          <span class="pill {{ status_class.get(po.po_status, 'pill-inactive') }}">{{ po.po_status }}</span>
+        </td>
+        <td class="text-end num">{{ "%.2f"|format(po.total_amt) if po.total_amt is not none else "0.00" }}</td>
+        <td>
+          <div class="row-actions">
+            <a href="{{ url_for('po_items_view', po_id=po.po_id) }}" class="btn btn-sm btn-quiet">Items</a>
+            <a href="{{ url_for('po_edit_view', po_id=po.po_id) }}" class="btn btn-sm btn-edit">Edit</a>
+            <form method="post" action="{{ url_for('po_delete_view', po_id=po.po_id) }}"
+                  onsubmit="return confirm('Delete this purchase order?');">
+              <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr class="empty-row"><td colspan="6">No purchase orders found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

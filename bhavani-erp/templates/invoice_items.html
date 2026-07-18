@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <h3>Invoice #{{ invoice.invoice_no }}</h3>
+  <div class="row-actions">
+    <a href="{{ url_for('invoice_pdf_view', inv_id=invoice.inv_id) }}" class="btn btn-primary" target="_blank">Download PDF</a>
+    <a href="{{ url_for('invoice_edit_view', inv_id=invoice.inv_id) }}" class="btn btn-quiet">Edit Invoice</a>
+    <a href="{{ url_for('invoice_list_view') }}" class="btn btn-link">Back to list</a>
+  </div>
+</div>
+
+<div class="summary-grid">
+  <div class="tile">
+    <div class="tile-label">Customer</div>
+    <div class="tile-value" style="font-size: 1.1rem;">{{ invoice.customer_name or '' }}</div>
+  </div>
+  <div class="tile">
+    <div class="tile-label">{{ 'Tax Invoice' if invoice.invoice_typ == 'TAX_INVOICE' else 'Bill of Supply' }}</div>
+    <div class="tile-value" style="font-size: 1.1rem;">
+      {% if invoice.payment_status == 'Paid' %}<span class="pill pill-active">Paid</span>{% else %}<span class="pill pill-debit">Un-Paid</span>{% endif %}
+    </div>
+  </div>
+  <div class="tile tile-credit">
+    <div class="tile-label">Invoice Amount</div>
+    <div class="tile-value">{{ "%.2f"|format(invoice.invoice_amt) if invoice.invoice_amt is not none else "0.00" }}</div>
+  </div>
+  <div class="tile tile-debit">
+    <div class="tile-label">Balance Due</div>
+    <div class="tile-value">{{ "%.2f"|format(invoice.amt_balance) if invoice.amt_balance is not none else "0.00" }}</div>
+  </div>
+</div>
+
+<div class="card card-pad" style="margin-bottom: 1.75rem;">
+  <h6 style="font-family: 'Karla'; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.85rem;">Add Line Item</h6>
+  <form method="post" action="{{ url_for('invoice_item_add_view', inv_id=invoice.inv_id) }}" style="display: flex; flex-wrap: wrap; gap: 0.85rem; align-items: end;">
+    <div class="field" style="min-width: 220px;">
+      <label>Product</label>
+      <select name="prod_id" required>
+        <option value="">Select...</option>
+        {% for p in products %}
+        <option value="{{ p.prod_id }}">{{ p.prod_name }} ({{ p.sku or '—' }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field" style="width: 140px;">
+      <label>Quantity</label>
+      <input type="number" step="1" min="1" name="inv_prod_quantity" required>
+    </div>
+    <div class="field" style="width: 160px;">
+      <label>Rate</label>
+      <input type="number" step="0.01" min="0" name="rate" required>
+    </div>
+    <div class="toolbar-actions" style="margin-left: 0;">
+      <button type="submit" class="btn btn-primary">Add Item</button>
+    </div>
+  </form>
+</div>
+
+<div class="card table-card">
+  <table>
+    <thead>
+      <tr>
+        <th>Product</th>
+        <th class="text-end">Qty</th>
+        <th class="text-end">Rate</th>
+        <th class="text-end">Taxable Value</th>
+        {% if invoice.invoice_typ == 'TAX_INVOICE' %}
+        <th class="text-end">CGST</th>
+        <th class="text-end">SGST</th>
+        {% endif %}
+        <th class="text-end">Total</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in invoice.items %}
+      <tr>
+        <td>{{ item.product.prod_name if item.product else '' }}</td>
+        <td class="text-end num">{{ item.inv_prod_quantity }}</td>
+        <td class="text-end num">{{ "%.2f"|format(item.rate) if item.rate is not none else '' }}</td>
+        <td class="text-end num">{{ "%.2f"|format(item.taxable_value) if item.taxable_value is not none else '' }}</td>
+        {% if invoice.invoice_typ == 'TAX_INVOICE' %}
+        <td class="text-end num">{{ "%.2f"|format(item.cgst_amt) if item.cgst_amt is not none else '0.00' }}</td>
+        <td class="text-end num">{{ "%.2f"|format(item.sgst_amt) if item.sgst_amt is not none else '0.00' }}</td>
+        {% endif %}
+        <td class="text-end num">
+          {{ "%.2f"|format((item.taxable_value or 0) + (item.cgst_amt or 0) + (item.sgst_amt or 0)) }}
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('invoice_item_delete_view', inv_id=invoice.inv_id, item_id=item.inv_product_id) }}"
+                onsubmit="return confirm('Remove this line item?');">
+            <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr class="empty-row"><td colspan="{{ 8 if invoice.invoice_typ == 'TAX_INVOICE' else 6 }}">No line items yet — add one above.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
